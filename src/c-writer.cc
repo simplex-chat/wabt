@@ -1443,7 +1443,11 @@ static std::string GetMemoryTypeString(const Memory& memory) {
                                       : "wasm_rt_memory_t";
 }
 
-static std::string GetMemoryAPIString(const Memory& memory, std::string api) {
+static constexpr Address kMaxGuardedOffset = (Address{2} << 20) - 16;
+
+static std::string GetMemoryAPIString(const Memory& memory,
+                                      std::string api,
+                                      Address offset = 0) {
   std::string suffix;
   if (memory.page_limits.is_shared) {
     suffix += "_shared";
@@ -1458,7 +1462,7 @@ static std::string GetMemoryAPIString(const Memory& memory, std::string api) {
   // wasm_rt_memory_t structure.
   if (!api.starts_with("wasm_rt_") &&
       memory.page_size == WABT_DEFAULT_PAGE_SIZE &&
-      memory.page_limits.is_64 == false) {
+      memory.page_limits.is_64 == false && offset <= kMaxGuardedOffset) {
     suffix += "_default32";
   }
   return api + suffix;
@@ -5425,7 +5429,7 @@ void CWriter::Write(const LoadExpr& expr) {
   // clang-format on
 
   Memory* memory = module_->memories[module_->GetMemoryIndex(expr.memidx)];
-  func = GetMemoryAPIString(*memory, func);
+  func = GetMemoryAPIString(*memory, func, expr.offset);
 
   Type result_type = expr.opcode.GetResultType();
   Write(StackVar(0, result_type), " = ", func,
@@ -5458,7 +5462,7 @@ void CWriter::Write(const StoreExpr& expr) {
   // clang-format on
 
   Memory* memory = module_->memories[module_->GetMemoryIndex(expr.memidx)];
-  func = GetMemoryAPIString(*memory, func);
+  func = GetMemoryAPIString(*memory, func, expr.offset);
 
   Write(func, "(wasm_rt_local_memory_base, wasm_rt_local_memory_size, ");
   Write(ExternalInstancePtr(ModuleFieldType::Memory, memory->name), ", ");
@@ -6040,7 +6044,7 @@ void CWriter::Write(const AtomicLoadExpr& expr) {
   // clang-format on
 
   Memory* memory = module_->memories[module_->GetMemoryIndex(expr.memidx)];
-  func = GetMemoryAPIString(*memory, func);
+  func = GetMemoryAPIString(*memory, func, expr.offset);
 
   Type result_type = expr.opcode.GetResultType();
   Write(StackVar(0, result_type), " = ", func,
@@ -6070,7 +6074,7 @@ void CWriter::Write(const AtomicStoreExpr& expr) {
   // clang-format on
 
   Memory* memory = module_->memories[module_->GetMemoryIndex(expr.memidx)];
-  func = GetMemoryAPIString(*memory, func);
+  func = GetMemoryAPIString(*memory, func, expr.offset);
 
   Write(func, "(wasm_rt_local_memory_base, wasm_rt_local_memory_size, ");
   Write(ExternalInstancePtr(ModuleFieldType::Memory, memory->name), ", ");
@@ -6131,7 +6135,7 @@ void CWriter::Write(const AtomicRmwExpr& expr) {
   // clang-format on
 
   Memory* memory = module_->memories[module_->GetMemoryIndex(expr.memidx)];
-  func = GetMemoryAPIString(*memory, func);
+  func = GetMemoryAPIString(*memory, func, expr.offset);
 
   Type result_type = expr.opcode.GetResultType();
 
@@ -6161,7 +6165,7 @@ void CWriter::Write(const AtomicRmwCmpxchgExpr& expr) {
   // clang-format on
 
   Memory* memory = module_->memories[module_->GetMemoryIndex(expr.memidx)];
-  func = GetMemoryAPIString(*memory, func);
+  func = GetMemoryAPIString(*memory, func, expr.offset);
 
   Type result_type = expr.opcode.GetResultType();
 
