@@ -8,6 +8,7 @@ on:
       - main
       - simplex
   pull_request:
+  workflow_dispatch:
 
 jobs:
   lint:
